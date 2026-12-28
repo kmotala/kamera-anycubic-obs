@@ -1,0 +1,25 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><title>Kamera</title>
+<style>html,body{margin:0;height:100%;background:transparent;overflow:hidden}video{width:100%;height:100%;object-fit:contain;display:block}</style>
+<video id="v" muted autoplay playsinline></video>
+<script src="/mpegts.js"></script>
+<script>
+const id = location.pathname.split('/').pop(), v = document.getElementById('v');
+let p, timer, last = -1, still = 0;
+function play() {
+  clearTimeout(timer); timer = null;
+  if (p) p.destroy();
+  last = -1; still = 0;
+  p = mpegts.createPlayer({type: 'flv', isLive: true, hasAudio: false, url: location.origin + '/cam/' + id + '.flv'},
+    {enableStashBuffer: false, liveBufferLatencyChasing: true, liveBufferLatencyMaxLatency: 3, liveBufferLatencyMinRemain: 0.6});
+  p.on(mpegts.Events.ERROR, again);
+  p.on(mpegts.Events.LOADING_COMPLETE, again);
+  p.attachMediaElement(v); p.load();
+  const r = p.play(); if (r) r.catch(() => {});
+}
+function again() { if (!timer) timer = setTimeout(play, 2000); }
+setInterval(() => {
+  if (v.currentTime !== last) { last = v.currentTime; still = 0; }
+  else if (++still >= 40) play();
+}, 1000);
+play();
+</script></html>

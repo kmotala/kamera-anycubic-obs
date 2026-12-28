@@ -1,0 +1,100 @@
+<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kamera Anycubic dla OBS</title>
+<style>
+:root{color-scheme:light dark;--bg:#f4f5f3;--card:#fff;--ink:#1c211e;--mute:#5d6660;--line:#d8dcd8;--acc:#0b6b4f;--on:#fff;--bad:#a8321f}
+@media(prefers-color-scheme:dark){:root{--bg:#141715;--card:#1d211f;--ink:#e8ece9;--mute:#9aa49e;--line:#343a36;--acc:#5fcfa6;--on:#0d1f18;--bad:#ff9a86}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+main{max-width:860px;margin:0 auto;padding:32px 20px 64px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:36px 0 10px}
+p{margin:0 0 12px}.mute{color:var(--mute)}.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:12px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.grow{flex:1;min-width:200px}
+button{font:inherit;padding:7px 14px;border-radius:6px;border:1px solid var(--line);background:transparent;color:inherit;cursor:pointer}
+button.main{background:var(--acc);border-color:var(--acc);color:var(--on)}button:disabled{opacity:.55;cursor:default}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;width:100%}
+label{display:block;font-size:14px;color:var(--mute)}code{font:14px Consolas,monospace;background:var(--bg);padding:6px 10px;border-radius:6px;overflow-wrap:anywhere;flex:1;min-width:220px}
+iframe{width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:6px;margin-top:12px;display:block}.bad{color:var(--bad)}.live{color:var(--acc);font-weight:600}
+ol{padding-left:22px;margin:0}li{margin-bottom:6px}
+</style>
+<main>
+<h1>Kamera Anycubic dla OBS i Streamlabs</h1>
+<p class="mute">Zostaw okno programu otwarte, dopóki używasz kamery.</p>
+<h2>Twoje kamery</h2><div id="cams"></div>
+<h2>Dodaj drukarkę w trybie LAN</h2>
+<p class="mute">Włącz tryb LAN na ekranie drukarki (ustawienia, sieć). Obraz nie wychodzi poza Twoją sieć.</p>
+<div class="card"><div class="row"><button class="main" id="scan">Znajdź drukarki w sieci</button><span id="scanmsg" class="mute" role="status"></span></div><div id="found"></div></div>
+<details class="card"><summary>Dodaj ręcznie</summary>
+<form id="form" style="margin-top:12px"><div class="row">
+<label class="grow">Nazwa<input name="name" placeholder="Kobra S1" required></label>
+<label class="grow">Adres IP drukarki lub adres http:// strumienia FLV<input name="addr" placeholder="192.168.1.50" required></label>
+</div><p style="margin-top:12px"><button>Dodaj</button> <span id="formmsg" class="bad" role="alert"></span></p></form></details>
+<h2>Jak dodać obraz w OBS lub Streamlabs</h2>
+<div class="card"><ol>
+<li>Dodaj <b>Źródło multimediów</b> (Media Source, w Streamlabs: Plik multimedialny). W jego ustawieniach odznacz <b>Plik lokalny</b> (Local File). W polu <b>Wejście</b> (Input) wklej adres skopiowany z listy powyżej. W polu <b>Format wejścia</b> (Input Format) wpisz <code style="padding:1px 6px">flv</code>.</li>
+<li>Możesz też dodać <b>Źródło przeglądarki</b> (Browser Source) z drugim adresem i rozmiarem 1280 × 720.</li>
+</ol></div>
+</main>
+<script>
+const $ = s => document.querySelector(s);
+const el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
+async function api(m, u, b) {
+  const r = await fetch(u, {method: m, headers: {'X-Kamera': '1'}, body: b && JSON.stringify(b)});
+  const j = await r.json(); if (!r.ok) throw Error(j.error); return j;
+}
+const label = {idle: 'Gotowa. Połączy się, gdy OBS lub podgląd zacznie odtwarzać.', connecting: 'Łączenie z drukarką…'};
+const cards = new Map();
+function line(name, url) {
+  const b = el('button', {textContent: 'Kopiuj', ariaLabel: 'Kopiuj adres: ' + name});
+  b.onclick = async () => { await navigator.clipboard.writeText(url); b.textContent = 'Skopiowano'; setTimeout(() => b.textContent = 'Kopiuj', 1500); };
+  return el('div', {className: 'row', style: 'margin-top:8px'}, el('span', {textContent: name, className: 'mute', style: 'width:170px'}), el('code', {textContent: url}), b);
+}
+function card(c) {
+  const st = el('span', {role: 'status'}), box = el('div');
+  const prev = el('button', {textContent: 'Podgląd'}), del = el('button', {textContent: 'Usuń'});
+  prev.onclick = () => {
+    if (box.firstChild) { box.replaceChildren(); prev.textContent = 'Podgląd'; }
+    else { box.append(el('iframe', {src: '/view/' + c.id, title: 'Podgląd: ' + c.name})); prev.textContent = 'Zamknij podgląd'; }
+  };
+  del.onclick = async () => {
+    if (del.textContent === 'Usuń') { del.textContent = 'Na pewno usunąć?'; setTimeout(() => del.textContent = 'Usuń', 3000); return; }
+    await api('DELETE', '/api/cameras/' + c.id); refresh();
+  };
+  const root = el('div', {className: 'card'},
+    el('div', {className: 'row'}, el('div', {className: 'grow'}, el('b', {textContent: c.name}), ' ', el('span', {className: 'mute', textContent: c.ip || c.url}), el('br'), st), prev, del),
+    line('Źródło multimediów', location.origin + '/cam/' + c.id + '.flv'), line('Źródło przeglądarki', location.origin + '/view/' + c.id), box);
+  return {root, st};
+}
+async function refresh() {
+  let list; try { list = await api('GET', '/api/cameras'); } catch { $('#cams').className = 'bad'; if (!cards.size) $('#cams').textContent = 'Program nie odpowiada. Uruchom go ponownie.'; return; }
+  $('#cams').className = '';
+  for (const [id, k] of cards) if (!list.some(c => c.id === id)) { k.root.remove(); cards.delete(id); }
+  if (!list.length) { $('#cams').replaceChildren(el('p', {className: 'mute', textContent: 'Nie ma jeszcze żadnej kamery. Dodaj drukarkę poniżej.'})); return; }
+  if (!cards.size) $('#cams').replaceChildren();
+  for (const c of list) {
+    if (!cards.has(c.id)) { const k = card(c); cards.set(c.id, k); $('#cams').append(k.root); }
+    const s = cards.get(c.id).st;
+    s.className = c.state === 'live' ? 'live' : c.error ? 'bad' : 'mute';
+    s.textContent = c.state === 'live' ? `Obraz działa, ${c.fps.toFixed(0)} kl./s` : c.error ? 'Błąd: ' + c.error : label[c.state] || c.state;
+  }
+}
+const note = {
+  lan: '', cloud: 'Tryb LAN jest wyłączony. Włącz go na ekranie drukarki.',
+  old: 'Starszy model bez lokalnego sterowania kamerą. Podłącz kamerę USB bezpośrednio do komputera.'};
+$('#scan').onclick = async () => {
+  $('#scan').disabled = true; $('#scanmsg').textContent = 'Szukam, to potrwa kilka sekund…'; $('#found').replaceChildren();
+  try {
+    const l = await api('POST', '/api/scan');
+    $('#scanmsg').textContent = l.length ? 'Znalezione drukarki: ' + l.length : 'Nie znaleziono drukarek. Sprawdź, czy są włączone i w tej samej sieci, albo dodaj adres IP ręcznie.';
+    for (const p of l) {
+      const b = el('button', {textContent: p.known ? 'Dodana' : 'Dodaj', disabled: p.known});
+      b.onclick = async () => { b.disabled = true; try { await api('POST', '/api/cameras', {name: p.name, ip: p.ip}); b.textContent = 'Dodana'; refresh(); } catch (e) { $('#scanmsg').textContent = e.message; b.disabled = false; } };
+      $('#found').append(el('div', {className: 'row', style: 'margin-top:12px'}, el('div', {className: 'grow'}, el('b', {textContent: p.name}), ' ', el('span', {className: 'mute', textContent: p.ip}), el('div', {className: 'mute', textContent: note[p.mode]})), b));
+    }
+  } catch (e) { $('#scanmsg').textContent = e.message; }
+  $('#scan').disabled = false;
+};
+$('#form').onsubmit = async e => {
+  e.preventDefault(); const f = e.target, a = f.addr.value.trim(); $('#formmsg').textContent = '';
+  try { await api('POST', '/api/cameras', {name: f.elements.name.value, [/^https?:/i.test(a) ? 'url' : 'ip']: a}); f.reset(); refresh(); } catch (x) { $('#formmsg').textContent = x.message; }
+};
+refresh(); setInterval(refresh, 2000);
+</script></html>
