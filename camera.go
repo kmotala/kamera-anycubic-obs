@@ -44,7 +44,7 @@ type camera struct {
 	gen     int
 	idle    *time.Timer
 	state   string
-	lastErr string
+	lastErr error
 	ready   chan struct{} // closed once a picture can be shown
 
 	script, conf *flvTag
@@ -129,7 +129,7 @@ func (c *camera) stopLocked() {
 		c.cancel = nil
 	}
 	c.idle = nil
-	c.state, c.lastErr = "idle", ""
+	c.state, c.lastErr = "idle", nil
 	c.reset()
 }
 
@@ -198,7 +198,7 @@ func (c *camera) push(t *flvTag) {
 	}
 	started := c.broadcast(t)
 	if c.hasPicture() {
-		c.state, c.lastErr = "live", ""
+		c.state, c.lastErr = "live", nil
 		select {
 		case <-c.ready:
 		default:
@@ -241,10 +241,10 @@ func (c *camera) setState(gen int, state string, err error) {
 	}
 	c.state = state
 	if err != nil {
-		if c.lastErr != err.Error() {
+		if c.lastErr == nil || c.lastErr.Error() != err.Error() {
 			log.Printf("[%s] %v", c.cfg.Name, err)
 		}
-		c.lastErr = err.Error()
+		c.lastErr = err
 	}
 }
 
@@ -314,7 +314,7 @@ func (c *camera) session(ctx context.Context, gen int) (got bool, err error) {
 		if errors.Is(kerr, errCloud) || errors.Is(kerr, errOld) {
 			return false, kerr
 		}
-		return false, fmt.Errorf("%v; %v", err, kerr)
+		return false, because(kerr, translate(err, "pl"), translate(err, "en"))
 	}
 	defer k.close()
 	if err := k.startCamera(); err != nil {
@@ -363,13 +363,13 @@ func (c *camera) play(parent context.Context, gen int, stream string, keep func(
 	defer watchdog.Stop()
 	defer func() {
 		if err != nil && ctx.Err() != nil && parent.Err() == nil {
-			err = errors.New("kamera nie wysyła obrazu")
+			err = say("kamera nie wysyła obrazu", "the camera sends no picture")
 		}
 	}()
 
 	req, err := http.NewRequestWithContext(ctx, "GET", stream, nil)
 	if err != nil {
-		return false, errors.New("nieprawidłowy adres strumienia")
+		return false, say("nieprawidłowy adres strumienia", "invalid stream address")
 	}
 	resp, err := lanHTTP.Do(req)
 	if err != nil {
@@ -377,11 +377,11 @@ func (c *camera) play(parent context.Context, gen int, stream string, keep func(
 		if errors.As(err, &ue) { // do not log the stream token
 			err = ue.Err
 		}
-		return false, fmt.Errorf("strumień kamery niedostępny: %w", err)
+		return false, because(err, "strumień kamery niedostępny", "camera stream not available")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 && resp.StatusCode != 206 {
-		return false, fmt.Errorf("strumień kamery: kod %d", resp.StatusCode)
+		return false, say(fmt.Sprintf("strumień kamery: kod %d", resp.StatusCode), fmt.Sprintf("camera stream: code %d", resp.StatusCode))
 	}
 	r, err := newFLVReader(resp.Body)
 	if err != nil {
@@ -393,7 +393,7 @@ func (c *camera) play(parent context.Context, gen int, stream string, keep func(
 	for {
 		t, err := r.next()
 		if err != nil {
-			return got, fmt.Errorf("strumień przerwany: %w", err)
+			return got, because(err, "strumień przerwany", "stream interrupted")
 		}
 		c.mu.Lock()
 		if gen != c.gen || parent.Err() != nil {
@@ -423,10 +423,13 @@ type cameraStatus struct {
 	FPS     float64 `json:"fps"`
 }
 
-func (c *camera) status() cameraStatus {
+func (c *camera) status(lang string) cameraStatus {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	s := cameraStatus{cameraConfig: c.cfg, State: c.state, Error: c.lastErr, Viewers: len(c.viewers)}
+	s := cameraStatus{cameraConfig: c.cfg, State: c.state, Viewers: len(c.viewers)}
+	if c.lastErr != nil {
+		s.Error = translate(c.lastErr, lang)
+	}
 	if n := len(c.frames); n > 1 && c.state == "live" {
 		if d := time.Since(c.frames[0]).Seconds(); d > 0 {
 			s.FPS = float64(n-1) / d

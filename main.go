@@ -43,7 +43,7 @@ func (a *app) load() error {
 	}
 	var list []cameraConfig
 	if err := json.Unmarshal(b, &list); err != nil {
-		return fmt.Errorf("uszkodzony plik ustawień %s: %w", a.path, err)
+		return because(err, "uszkodzony plik ustawień "+a.path, "damaged settings file "+a.path)
 	}
 	for _, c := range list {
 		a.cams = append(a.cams, newCamera(c))
@@ -85,13 +85,13 @@ func (a *app) add(c cameraConfig) (cameraConfig, error) {
 	if c.URL != "" {
 		u, err := url.Parse(c.URL)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return c, errors.New("adres strumienia musi zaczynać się od http://")
+			return c, say("adres strumienia musi zaczynać się od http://", "the stream address must start with http://")
 		}
 		c.IP = ""
 	} else {
 		ip := net.ParseIP(c.IP).To4()
 		if ip == nil || !(ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLoopback()) {
-			return c, errors.New("podaj adres IP drukarki z sieci domowej, na przykład 192.168.1.50")
+			return c, say("podaj adres IP drukarki z sieci domowej, na przykład 192.168.1.50", "enter the printer's IP address on your home network, for example 192.168.1.50")
 		}
 		c.IP = ip.String()
 	}
@@ -110,7 +110,7 @@ func (a *app) add(c cameraConfig) (cameraConfig, error) {
 	}
 	for _, x := range a.cams {
 		if x.cfg.IP == c.IP && x.cfg.URL == c.URL {
-			return c, errors.New("ta kamera jest już na liście")
+			return c, say("ta kamera jest już na liście", "this camera is already on the list")
 		}
 	}
 	a.cams = append(a.cams, newCamera(c))
@@ -126,7 +126,7 @@ func (a *app) remove(id string) error {
 	defer a.mu.Unlock()
 	i := slices.IndexFunc(a.cams, func(c *camera) bool { return c.cfg.ID == id })
 	if i < 0 {
-		return errors.New("nie ma takiej kamery")
+		return say("nie ma takiej kamery", "there is no such camera")
 	}
 	a.cams[i].close()
 	a.cams = slices.Delete(a.cams, i, i+1)
@@ -197,11 +197,11 @@ func describe(ip string, p *printerInfo) found {
 	return f
 }
 
-func reply(w http.ResponseWriter, v any, err error) {
+func reply(w http.ResponseWriter, r *http.Request, v any, err error) {
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	if err != nil {
 		w.WriteHeader(http.StatusBadRequest)
-		v = map[string]string{"error": err.Error()}
+		v = map[string]string{"error": translate(err, r.Header.Get("X-Lang"))}
 	}
 	json.NewEncoder(w).Encode(v)
 }
@@ -231,21 +231,21 @@ func (a *app) handler() http.Handler {
 		a.mu.Unlock()
 		list := []cameraStatus{}
 		for _, c := range cams {
-			list = append(list, c.status())
+			list = append(list, c.status(r.Header.Get("X-Lang")))
 		}
-		reply(w, list, nil)
+		reply(w, r, list, nil)
 	})
 	m.HandleFunc("POST /api/cameras", func(w http.ResponseWriter, r *http.Request) {
 		var c cameraConfig
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<16)).Decode(&c); err != nil {
-			reply(w, nil, errors.New("nieprawidłowe dane"))
+			reply(w, r, nil, say("nieprawidłowe dane", "invalid data"))
 			return
 		}
 		c, err := a.add(c)
-		reply(w, c, err)
+		reply(w, r, c, err)
 	})
 	m.HandleFunc("DELETE /api/cameras/{id}", func(w http.ResponseWriter, r *http.Request) {
-		reply(w, map[string]bool{"ok": true}, a.remove(r.PathValue("id")))
+		reply(w, r, map[string]bool{"ok": true}, a.remove(r.PathValue("id")))
 	})
 	m.HandleFunc("POST /api/scan", func(w http.ResponseWriter, r *http.Request) {
 		list := scan(r.Context())
@@ -254,7 +254,7 @@ func (a *app) handler() http.Handler {
 			list[i].Known = slices.ContainsFunc(a.cams, func(c *camera) bool { return c.cfg.IP == list[i].IP })
 		}
 		a.mu.Unlock()
-		reply(w, list, nil)
+		reply(w, r, list, nil)
 	})
 	return a.guard(m)
 }
@@ -290,7 +290,7 @@ func (a *app) stream(w http.ResponseWriter, r *http.Request) {
 	case <-r.Context().Done():
 		return
 	case <-time.After(25 * time.Second):
-		http.Error(w, "kamera niedostępna", http.StatusServiceUnavailable) // OBS retries
+		http.Error(w, "kamera niedostępna / camera not available", http.StatusServiceUnavailable) // OBS retries
 		return
 	}
 	w.Header().Set("Content-Type", "video/x-flv")
@@ -341,20 +341,21 @@ func main() {
 	ln, err := net.Listen("tcp", "127.0.0.1:"+*port)
 	if err != nil {
 		if resp, e := lanHTTP.Get(home + "api/cameras"); e == nil && resp.StatusCode == 200 {
-			fmt.Println("Program już działa. Otwieram panel.")
+			fmt.Println("Program już działa. Otwieram panel. / Already running. Opening the panel.")
 			if !*quiet {
 				openBrowser(home)
 			}
 			return
 		}
-		fatal(fmt.Errorf("port %s jest zajęty: %w", *port, err))
+		fatal(because(err, "port "+*port+" jest zajęty", "port "+*port+" is in use"))
 	}
 	if err := a.load(); err != nil {
 		fatal(err)
 	}
-	fmt.Println("Kamera Anycubic dla OBS i Streamlabs")
+	fmt.Println("Kamera Anycubic dla OBS i Streamlabs / Anycubic camera for OBS and Streamlabs")
 	fmt.Println("Panel: " + home)
 	fmt.Println("Zostaw to okno otwarte, dopóki używasz kamery. Zamknięcie okna kończy program.")
+	fmt.Println("Keep this window open while you use the camera. Closing it stops the program.")
 	if !*quiet {
 		openBrowser(home)
 	}
@@ -364,7 +365,8 @@ func main() {
 
 func fatal(err error) {
 	fmt.Println("Błąd:", err)
-	fmt.Println("Naciśnij Enter, aby zamknąć.")
+	fmt.Println("Error:", translate(err, "en"))
+	fmt.Println("Naciśnij Enter, aby zamknąć. / Press Enter to close.")
 	fmt.Scanln()
 	os.Exit(1)
 }

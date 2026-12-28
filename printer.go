@@ -30,8 +30,8 @@ const (
 	randAlphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 )
 
-var errCloud = errors.New("drukarka jest w trybie chmury: włącz tryb LAN na jej ekranie")
-var errOld = errors.New("ta drukarka nie udostępnia sterowania kamerą w sieci lokalnej")
+var errCloud = say("drukarka jest w trybie chmury: włącz tryb LAN na jej ekranie", "the printer is in cloud mode: turn on LAN mode on its screen")
+var errOld = say("ta drukarka nie udostępnia sterowania kamerą w sieci lokalnej", "this printer offers no camera control on the local network")
 
 // lanHTTP never uses a system proxy and never follows redirects off the printer.
 var lanHTTP = &http.Client{
@@ -81,11 +81,11 @@ func getJSON(ctx context.Context, method, u string, out any) error {
 		if errors.As(err, &ue) {
 			err = ue.Err
 		}
-		return fmt.Errorf("brak odpowiedzi drukarki: %w", err)
+		return because(err, "brak odpowiedzi drukarki", "no answer from the printer")
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != 200 {
-		return fmt.Errorf("drukarka odpowiedziała kodem %d", resp.StatusCode)
+		return say(fmt.Sprintf("drukarka odpowiedziała kodem %d", resp.StatusCode), fmt.Sprintf("the printer answered with code %d", resp.StatusCode))
 	}
 	return json.NewDecoder(io.LimitReader(resp.Body, 1<<20)).Decode(out)
 }
@@ -95,7 +95,7 @@ func getJSON(ctx context.Context, method, u string, out any) error {
 func onHost(raw, ip, defaultPort string) (string, error) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Host == "" {
-		return "", errors.New("drukarka podała nieprawidłowy adres")
+		return "", say("drukarka podała nieprawidłowy adres", "the printer gave an invalid address")
 	}
 	port := u.Port()
 	if port == "" {
@@ -151,7 +151,7 @@ func handshake(ctx context.Context, ip string, p *printerInfo) (*credentials, er
 		return nil, err
 	}
 	if r.Code != 200 {
-		return nil, fmt.Errorf("drukarka odrzuciła połączenie (kod %d)", r.Code)
+		return nil, say(fmt.Sprintf("drukarka odrzuciła połączenie (kod %d)", r.Code), fmt.Sprintf("the printer refused the connection (code %d)", r.Code))
 	}
 	plain, err := decryptCBC(r.Data.Info, p.Token[16:32], r.Data.Token)
 	if err != nil {
@@ -159,13 +159,13 @@ func handshake(ctx context.Context, ip string, p *printerInfo) (*credentials, er
 	}
 	var c credentials
 	if err := json.Unmarshal(plain, &c); err != nil || c.Broker == "" || c.DeviceID == "" {
-		return nil, errors.New("niezrozumiała odpowiedź drukarki")
+		return nil, say("niezrozumiała odpowiedź drukarki", "the printer's answer was not understood")
 	}
 	return &c, nil
 }
 
 func decryptCBC(b64, key, ivSrc string) ([]byte, error) {
-	bad := errors.New("nie udało się odszyfrować odpowiedzi drukarki")
+	bad := say("nie udało się odszyfrować odpowiedzi drukarki", "the printer's answer could not be decrypted")
 	ct, err := base64.StdEncoding.DecodeString(b64)
 	if err != nil || len(ct) == 0 || len(ct)%16 != 0 {
 		return nil, bad
@@ -229,7 +229,7 @@ func openControl(ctx context.Context, ip string) (*control, error) {
 		SetAutoReconnect(false).SetConnectRetry(false)
 	k.c = mqtt.NewClient(o)
 	if err := wait(k.c.Connect()); err != nil {
-		return nil, fmt.Errorf("połączenie sterujące z drukarką: %w", err)
+		return nil, because(err, "połączenie sterujące z drukarką", "control connection to the printer")
 	}
 	reports := topicPrefix + "printer/public/" + p.model() + "/" + cr.DeviceID + "/info/report"
 	err = wait(k.c.Subscribe(reports, 0, func(_ mqtt.Client, m mqtt.Message) {
@@ -256,7 +256,7 @@ func openControl(ctx context.Context, ip string) (*control, error) {
 
 func wait(t mqtt.Token) error {
 	if !t.WaitTimeout(15 * time.Second) {
-		return errors.New("przekroczono czas oczekiwania")
+		return say("przekroczono czas oczekiwania", "timed out")
 	}
 	return t.Error()
 }

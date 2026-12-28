@@ -13,80 +13,96 @@ button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-of
 input{font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:inherit;width:100%}
 label{display:block;font-size:14px;color:var(--mute)}code{font:14px Consolas,monospace;background:var(--bg);padding:6px 10px;border-radius:6px;overflow-wrap:anywhere;flex:1;min-width:220px}
 iframe{width:100%;aspect-ratio:16/9;border:0;background:#000;border-radius:6px;margin-top:12px;display:block}.bad{color:var(--bad)}.live{color:var(--acc);font-weight:600}
+html[lang=pl] main [lang=en],html[lang=en] main [lang=pl]{display:none}.lang{float:right;display:flex;gap:6px}.lang [aria-pressed=true]{border-color:var(--acc);color:var(--acc);font-weight:600}
 ol{padding-left:22px;margin:0}li{margin-bottom:6px}
 </style>
+<script>
+let EN = !/^pl/i.test(navigator.language);
+try { const l = localStorage.getItem('lang'); if (l) EN = l === 'en'; } catch {}
+document.documentElement.lang = EN ? 'en' : 'pl';
+if (EN) document.title = 'Anycubic camera for OBS';
+</script>
 <main>
-<h1>Kamera Anycubic dla OBS i Streamlabs</h1>
-<p class="mute">Zostaw okno programu otwarte, dopóki używasz kamery.</p>
-<h2>Twoje kamery</h2><div id="cams"></div>
-<h2>Dodaj drukarkę w trybie LAN</h2>
-<p class="mute">Włącz tryb LAN na ekranie drukarki (ustawienia, sieć). Obraz nie wychodzi poza Twoją sieć.</p>
-<div class="card"><div class="row"><button class="main" id="scan">Znajdź drukarki w sieci</button><span id="scanmsg" class="mute" role="status"></span></div><div id="found"></div></div>
-<details class="card"><summary>Dodaj ręcznie</summary>
+<div class="lang" role="group" aria-label="Język / Language"><button data-lang="pl" title="Polski">PL</button><button data-lang="en" title="English">EN</button></div>
+<h1><span lang="pl">Kamera Anycubic dla OBS i Streamlabs</span><span lang="en">Anycubic camera for OBS and Streamlabs</span></h1>
+<p class="mute"><span lang="pl">Zostaw okno programu otwarte, dopóki używasz kamery.</span><span lang="en">Keep the program window open while you use the camera.</span></p>
+<h2><span lang="pl">Twoje kamery</span><span lang="en">Your cameras</span></h2><div id="cams"></div>
+<h2><span lang="pl">Dodaj drukarkę w trybie LAN</span><span lang="en">Add a printer in LAN mode</span></h2>
+<p class="mute"><span lang="pl">Włącz tryb LAN na ekranie drukarki (ustawienia, sieć). Obraz nie wychodzi poza Twoją sieć.</span><span lang="en">Turn on LAN mode on the printer’s screen (settings, network). The picture never leaves your network.</span></p>
+<div class="card"><div class="row"><button class="main" id="scan"><span lang="pl">Znajdź drukarki w sieci</span><span lang="en">Find printers on the network</span></button><span id="scanmsg" class="mute" role="status"></span></div><div id="found"></div></div>
+<details class="card"><summary><span lang="pl">Dodaj ręcznie</span><span lang="en">Add manually</span></summary>
 <form id="form" style="margin-top:12px"><div class="row">
-<label class="grow">Nazwa<input name="name" placeholder="Kobra S1" required></label>
-<label class="grow">Adres IP drukarki lub adres http:// strumienia FLV<input name="addr" placeholder="192.168.1.50" required></label>
-</div><p style="margin-top:12px"><button>Dodaj</button> <span id="formmsg" class="bad" role="alert"></span></p></form></details>
-<h2>Jak dodać obraz w OBS lub Streamlabs</h2>
-<div class="card"><ol>
+<label class="grow"><span lang="pl">Nazwa</span><span lang="en">Name</span><input name="name" placeholder="Kobra S1" required></label>
+<label class="grow"><span lang="pl">Adres IP drukarki lub adres http:// strumienia FLV</span><span lang="en">Printer IP address or http:// address of an FLV stream</span><input name="addr" placeholder="192.168.1.50" required></label>
+</div><p style="margin-top:12px"><button><span lang="pl">Dodaj</span><span lang="en">Add</span></button> <span id="formmsg" class="bad" role="alert"></span></p></form></details>
+<h2><span lang="pl">Jak dodać obraz w OBS lub Streamlabs</span><span lang="en">How to add the picture in OBS or Streamlabs</span></h2>
+<div class="card"><ol lang="pl">
 <li>Dodaj <b>Źródło multimediów</b> (Media Source, w Streamlabs: Plik multimedialny). W jego ustawieniach odznacz <b>Plik lokalny</b> (Local File). W polu <b>Wejście</b> (Input) wklej adres skopiowany z listy powyżej. W polu <b>Format wejścia</b> (Input Format) wpisz <code style="padding:1px 6px">flv</code>.</li>
 <li>Możesz też dodać <b>Źródło przeglądarki</b> (Browser Source) z drugim adresem i rozmiarem 1280 × 720.</li>
+</ol><ol lang="en">
+<li>Add a <b>Media Source</b> (Media File in Streamlabs). In its settings untick <b>Local File</b>. Paste the address copied from the list above into <b>Input</b>. Type <code style="padding:1px 6px">flv</code> into <b>Input Format</b>.</li>
+<li>You can also add a <b>Browser Source</b> with the second address, sized 1280 × 720.</li>
 </ol></div>
 </main>
 <script>
+const t = (pl, en) => EN ? en : pl;
+for (const b of document.querySelectorAll('[data-lang]')) {
+  b.ariaPressed = String((b.dataset.lang === 'en') === EN);
+  b.onclick = () => { try { localStorage.setItem('lang', b.dataset.lang); } catch {} location.reload(); };
+}
 const $ = s => document.querySelector(s);
 const el = (t, o = {}, ...k) => { const e = Object.assign(document.createElement(t), o); e.append(...k); return e; };
 async function api(m, u, b) {
-  const r = await fetch(u, {method: m, headers: {'X-Kamera': '1'}, body: b && JSON.stringify(b)});
+  const r = await fetch(u, {method: m, headers: {'X-Kamera': '1', 'X-Lang': EN ? 'en' : 'pl'}, body: b && JSON.stringify(b)});
   const j = await r.json(); if (!r.ok) throw Error(j.error); return j;
 }
-const label = {idle: 'Gotowa. Połączy się, gdy OBS lub podgląd zacznie odtwarzać.', connecting: 'Łączenie z drukarką…'};
+const label = {idle: t('Gotowa. Połączy się, gdy OBS lub podgląd zacznie odtwarzać.', 'Ready. It connects when OBS or the preview starts playing.'), connecting: t('Łączenie z drukarką…', 'Connecting to the printer…')};
 const cards = new Map();
 function line(name, url) {
-  const b = el('button', {textContent: 'Kopiuj', ariaLabel: 'Kopiuj adres: ' + name});
-  b.onclick = async () => { await navigator.clipboard.writeText(url); b.textContent = 'Skopiowano'; setTimeout(() => b.textContent = 'Kopiuj', 1500); };
+  const b = el('button', {textContent: t('Kopiuj', 'Copy'), ariaLabel: t('Kopiuj adres: ', 'Copy address: ') + name});
+  b.onclick = async () => { await navigator.clipboard.writeText(url); b.textContent = t('Skopiowano', 'Copied'); setTimeout(() => b.textContent = t('Kopiuj', 'Copy'), 1500); };
   return el('div', {className: 'row', style: 'margin-top:8px'}, el('span', {textContent: name, className: 'mute', style: 'width:170px'}), el('code', {textContent: url}), b);
 }
 function card(c) {
   const st = el('span', {role: 'status'}), box = el('div');
-  const prev = el('button', {textContent: 'Podgląd'}), del = el('button', {textContent: 'Usuń'});
+  const prev = el('button', {textContent: t('Podgląd', 'Preview')}), del = el('button', {textContent: t('Usuń', 'Remove')});
   prev.onclick = () => {
-    if (box.firstChild) { box.replaceChildren(); prev.textContent = 'Podgląd'; }
-    else { box.append(el('iframe', {src: '/view/' + c.id, title: 'Podgląd: ' + c.name})); prev.textContent = 'Zamknij podgląd'; }
+    if (box.firstChild) { box.replaceChildren(); prev.textContent = t('Podgląd', 'Preview'); }
+    else { box.append(el('iframe', {src: '/view/' + c.id, title: t('Podgląd: ', 'Preview: ') + c.name})); prev.textContent = t('Zamknij podgląd', 'Close preview'); }
   };
   del.onclick = async () => {
-    if (del.textContent === 'Usuń') { del.textContent = 'Na pewno usunąć?'; setTimeout(() => del.textContent = 'Usuń', 3000); return; }
+    if (del.textContent === t('Usuń', 'Remove')) { del.textContent = t('Na pewno usunąć?', 'Really remove?'); setTimeout(() => del.textContent = t('Usuń', 'Remove'), 3000); return; }
     await api('DELETE', '/api/cameras/' + c.id); refresh();
   };
   const root = el('div', {className: 'card'},
     el('div', {className: 'row'}, el('div', {className: 'grow'}, el('b', {textContent: c.name}), ' ', el('span', {className: 'mute', textContent: c.ip || c.url}), el('br'), st), prev, del),
-    line('Źródło multimediów', location.origin + '/cam/' + c.id + '.flv'), line('Źródło przeglądarki', location.origin + '/view/' + c.id), box);
+    line(t('Źródło multimediów', 'Media Source'), location.origin + '/cam/' + c.id + '.flv'), line(t('Źródło przeglądarki', 'Browser Source'), location.origin + '/view/' + c.id), box);
   return {root, st};
 }
 async function refresh() {
-  let list; try { list = await api('GET', '/api/cameras'); } catch { $('#cams').className = 'bad'; if (!cards.size) $('#cams').textContent = 'Program nie odpowiada. Uruchom go ponownie.'; return; }
+  let list; try { list = await api('GET', '/api/cameras'); } catch { $('#cams').className = 'bad'; if (!cards.size) $('#cams').textContent = t('Program nie odpowiada. Uruchom go ponownie.', 'The program is not responding. Start it again.'); return; }
   $('#cams').className = '';
   for (const [id, k] of cards) if (!list.some(c => c.id === id)) { k.root.remove(); cards.delete(id); }
-  if (!list.length) { $('#cams').replaceChildren(el('p', {className: 'mute', textContent: 'Nie ma jeszcze żadnej kamery. Dodaj drukarkę poniżej.'})); return; }
+  if (!list.length) { $('#cams').replaceChildren(el('p', {className: 'mute', textContent: t('Nie ma jeszcze żadnej kamery. Dodaj drukarkę poniżej.', 'No cameras yet. Add a printer below.')})); return; }
   if (!cards.size) $('#cams').replaceChildren();
   for (const c of list) {
     if (!cards.has(c.id)) { const k = card(c); cards.set(c.id, k); $('#cams').append(k.root); }
     const s = cards.get(c.id).st;
     s.className = c.state === 'live' ? 'live' : c.error ? 'bad' : 'mute';
-    s.textContent = c.state === 'live' ? `Obraz działa, ${c.fps.toFixed(0)} kl./s` : c.error ? 'Błąd: ' + c.error : label[c.state] || c.state;
+    s.textContent = c.state === 'live' ? t('Obraz działa, ', 'Picture working, ') + c.fps.toFixed(0) + t(' kl./s', ' fps') : c.error ? t('Błąd: ', 'Error: ') + c.error : label[c.state] || c.state;
   }
 }
 const note = {
-  lan: '', cloud: 'Tryb LAN jest wyłączony. Włącz go na ekranie drukarki.',
-  old: 'Starszy model bez lokalnego sterowania kamerą. Podłącz kamerę USB bezpośrednio do komputera.'};
+  lan: '', cloud: t('Tryb LAN jest wyłączony. Włącz go na ekranie drukarki.', 'LAN mode is off. Turn it on on the printer’s screen.'),
+  old: t('Starszy model bez lokalnego sterowania kamerą. Podłącz kamerę USB bezpośrednio do komputera.', 'An older model without local camera control. Connect a USB camera directly to the computer.')};
 $('#scan').onclick = async () => {
-  $('#scan').disabled = true; $('#scanmsg').textContent = 'Szukam, to potrwa kilka sekund…'; $('#found').replaceChildren();
+  $('#scan').disabled = true; $('#scanmsg').textContent = t('Szukam, to potrwa kilka sekund…', 'Searching, this takes a few seconds…'); $('#found').replaceChildren();
   try {
     const l = await api('POST', '/api/scan');
-    $('#scanmsg').textContent = l.length ? 'Znalezione drukarki: ' + l.length : 'Nie znaleziono drukarek. Sprawdź, czy są włączone i w tej samej sieci, albo dodaj adres IP ręcznie.';
+    $('#scanmsg').textContent = l.length ? t('Znalezione drukarki: ', 'Printers found: ') + l.length : t('Nie znaleziono drukarek. Sprawdź, czy są włączone i w tej samej sieci, albo dodaj adres IP ręcznie.', 'No printers found. Check that they are on and on the same network, or add the IP address manually.');
     for (const p of l) {
-      const b = el('button', {textContent: p.known ? 'Dodana' : 'Dodaj', disabled: p.known});
-      b.onclick = async () => { b.disabled = true; try { await api('POST', '/api/cameras', {name: p.name, ip: p.ip}); b.textContent = 'Dodana'; refresh(); } catch (e) { $('#scanmsg').textContent = e.message; b.disabled = false; } };
+      const b = el('button', {textContent: p.known ? t('Dodana', 'Added') : t('Dodaj', 'Add'), disabled: p.known});
+      b.onclick = async () => { b.disabled = true; try { await api('POST', '/api/cameras', {name: p.name, ip: p.ip}); b.textContent = t('Dodana', 'Added'); refresh(); } catch (e) { $('#scanmsg').textContent = e.message; b.disabled = false; } };
       $('#found').append(el('div', {className: 'row', style: 'margin-top:12px'}, el('div', {className: 'grow'}, el('b', {textContent: p.name}), ' ', el('span', {className: 'mute', textContent: p.ip}), el('div', {className: 'mute', textContent: note[p.mode]})), b));
     }
   } catch (e) { $('#scanmsg').textContent = e.message; }

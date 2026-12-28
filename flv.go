@@ -3,7 +3,6 @@ package main
 import (
 	"bufio"
 	"encoding/binary"
-	"errors"
 	"fmt"
 	"io"
 )
@@ -50,11 +49,11 @@ func newFLVReader(r io.Reader) (*flvReader, error) {
 		return nil, err
 	}
 	if string(h[:3]) != "FLV" {
-		return nil, errors.New("to nie jest strumień FLV")
+		return nil, say("to nie jest strumień FLV", "this is not an FLV stream")
 	}
 	skip := int64(binary.BigEndian.Uint32(h[5:])) - 9 + 4
 	if skip < 4 || skip > 1024 {
-		return nil, errors.New("uszkodzony nagłówek FLV")
+		return nil, say("uszkodzony nagłówek FLV", "damaged FLV header")
 	}
 	if _, err := io.CopyN(io.Discard, br, skip); err != nil {
 		return nil, err
@@ -69,7 +68,7 @@ func (f *flvReader) next() (*flvTag, error) {
 	}
 	n := int(h[1])<<16 | int(h[2])<<8 | int(h[3])
 	if k := h[0]; (k != 8 && k != tagVideo && k != tagScript) || n > maxTag {
-		return nil, fmt.Errorf("uszkodzony strumień FLV (znacznik %d)", h[0])
+		return nil, say(fmt.Sprintf("uszkodzony strumień FLV (znacznik %d)", h[0]), fmt.Sprintf("damaged FLV stream (tag %d)", h[0]))
 	}
 	b := make([]byte, n+4)
 	if _, err := io.ReadFull(f.r, b); err != nil {

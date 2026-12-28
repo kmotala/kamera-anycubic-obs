@@ -14,7 +14,7 @@ Gotowy program: [Releases](../../releases).
 2. Uruchom `KameraAnycubicOBS.exe`. Program nie ma podpisu cyfrowego, więc Windows może pokazać ostrzeżenie.
 3. W panelu, który otworzy się w przeglądarce, kliknij **Znajdź drukarki w sieci**, dodaj drukarkę i sprawdź **Podgląd**.
 
-Okno programu musi być otwarte, dopóki używasz kamery.
+Okno programu musi być otwarte, dopóki używasz kamery. Panel działa po polsku i angielsku, język zmienisz przyciskami **PL** i **EN** w prawym górnym rogu.
 
 ## OBS i Streamlabs
 
@@ -52,7 +52,7 @@ Ustawienia są w `%APPDATA%\KameraAnycubicLAN`.
 
 A small Windows program that shows the camera picture of an Anycubic printer (Kobra S1, Kobra X) in OBS and Streamlabs. It connects to the printer directly over your home network, in **LAN mode**. It does not use Anycubic's cloud or an Anycubic account, and it sends nothing to the internet.
 
-This is an unofficial project, not affiliated with Anycubic. The program's own interface is in Polish; the button names below are given with a translation.
+This is an unofficial project, not affiliated with Anycubic. The panel is in English and Polish; switch with the **EN** and **PL** buttons in its top right corner.
 
 Ready-made program: [Releases](../../releases).
 
@@ -60,7 +60,7 @@ Ready-made program: [Releases](../../releases).
 
 1. Turn on **LAN mode** on the printer's screen (settings, network). In this mode the printer disconnects from Anycubic's cloud, so the phone app cannot see it. You can turn the mode off at any time.
 2. Run `KameraAnycubicOBS.exe`. The program is not digitally signed, so Windows may show a warning.
-3. A panel opens in your browser. Click **Znajdź drukarki w sieci** (Find printers on the network), add your printer with **Dodaj** (Add) and check the picture with **Podgląd** (Preview).
+3. A panel opens in your browser. Click **Find printers on the network**, add your printer and check the picture with **Preview**.
 
 Keep the program window open for as long as you use the camera.
 
@@ -74,7 +74,7 @@ You can also add a **Browser Source** with the `/view/...` address, sized 1280 �
 
 ## If there is no picture
 
-- The panel shows the reason next to each camera (in Polish).
+- The panel shows the reason next to each camera.
 - The printer and the computer must be on the same network, not on a guest network.
 - If the printer's IP address changes, remove the printer from the panel and add it again.
 
