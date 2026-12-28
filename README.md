@@ -6,12 +6,12 @@ Mały program na Windows, który pokazuje obraz z kamery drukarki Anycubic (Kobr
 
 Projekt nieoficjalny, niezwiązany z firmą Anycubic.
 
-Gotowy program: [Releases](../../releases).
+Gotowy program: plik ZIP w [Releases](../../releases).
 
 ## Uruchomienie
 
 1. Na ekranie drukarki włącz **tryb LAN** (ustawienia, sieć). W tym trybie drukarka rozłącza się z chmurą Anycubic, więc aplikacja w telefonie jej nie widzi. Tryb można w każdej chwili wyłączyć.
-2. Uruchom `KameraAnycubicOBS.exe`. Program nie ma podpisu cyfrowego, więc Windows może pokazać ostrzeżenie.
+2. Rozpakuj pobrany plik ZIP i uruchom `KameraAnycubicOBS.exe`. Program nie ma podpisu cyfrowego, więc Windows może pokazać ostrzeżenie.
 3. W panelu, który otworzy się w przeglądarce, kliknij **Znajdź drukarki w sieci**, dodaj drukarkę i sprawdź **Podgląd**.
 
 Okno programu musi być otwarte, dopóki używasz kamery. Panel działa po polsku i angielsku, język zmienisz przyciskami **PL** i **EN** w prawym górnym rogu.
@@ -54,12 +54,12 @@ A small Windows program that shows the camera picture of an Anycubic printer (Ko
 
 This is an unofficial project, not affiliated with Anycubic. The panel is in English and Polish; switch with the **EN** and **PL** buttons in its top right corner.
 
-Ready-made program: [Releases](../../releases).
+Ready-made program: the ZIP file in [Releases](../../releases).
 
 ## Getting started
 
 1. Turn on **LAN mode** on the printer's screen (settings, network). In this mode the printer disconnects from Anycubic's cloud, so the phone app cannot see it. You can turn the mode off at any time.
-2. Run `KameraAnycubicOBS.exe`. The program is not digitally signed, so Windows may show a warning.
+2. Unpack the downloaded ZIP file and run `KameraAnycubicOBS.exe`. The program is not digitally signed, so Windows may show a warning.
 3. A panel opens in your browser. Click **Find printers on the network**, add your printer and check the picture with **Preview**.
 
 Keep the program window open for as long as you use the camera.
