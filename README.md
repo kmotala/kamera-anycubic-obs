@@ -1,5 +1,7 @@
 # Kamera Anycubic dla OBS i Streamlabs
 
+**Polski** | [English](#anycubic-camera-for-obs-and-streamlabs)
+
 Mały program na Windows, który pokazuje obraz z kamery drukarki Anycubic (Kobra S1, Kobra X) w OBS i Streamlabs. Łączy się z drukarką bezpośrednio w sieci domowej, w **trybie LAN**. Nie korzysta z chmury ani z konta Anycubic i nie wysyła niczego do internetu.
 
 Projekt nieoficjalny, niezwiązany z firmą Anycubic.
@@ -36,4 +38,56 @@ GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o K
 
 Testy (`go test ./...`) działają na Linuksie z zainstalowanym ffmpeg i używają symulowanych drukarek.
 
-Ustawienia są w `%APPDATA%\KameraAnycubicLAN`. Biblioteki: mpegts.js (Apache-2.0), Eclipse Paho MQTT Go (EPL-2.0 / EDL-1.0), gorilla/websocket (BSD-2-Clause), golang.org/x (BSD-3-Clause).
+Ustawienia są w `%APPDATA%\KameraAnycubicLAN`.
+
+## Licencja
+
+[MIT](LICENSE). Użyte biblioteki mają własne licencje: mpegts.js (Apache-2.0), Eclipse Paho MQTT Go (EPL-2.0 / EDL-1.0), gorilla/websocket (BSD-2-Clause), golang.org/x (BSD-3-Clause).
+
+---
+
+# Anycubic camera for OBS and Streamlabs
+
+[Polski](#kamera-anycubic-dla-obs-i-streamlabs) | **English**
+
+A small Windows program that shows the camera picture of an Anycubic printer (Kobra S1, Kobra X) in OBS and Streamlabs. It connects to the printer directly over your home network, in **LAN mode**. It does not use Anycubic's cloud or an Anycubic account, and it sends nothing to the internet.
+
+This is an unofficial project, not affiliated with Anycubic. The program's own interface is in Polish; the button names below are given with a translation.
+
+Ready-made program: [Releases](../../releases).
+
+## Getting started
+
+1. Turn on **LAN mode** on the printer's screen (settings, network). In this mode the printer disconnects from Anycubic's cloud, so the phone app cannot see it. You can turn the mode off at any time.
+2. Run `KameraAnycubicOBS.exe`. The program is not digitally signed, so Windows may show a warning.
+3. A panel opens in your browser. Click **Znajdź drukarki w sieci** (Find printers on the network), add your printer with **Dodaj** (Add) and check the picture with **Podgląd** (Preview).
+
+Keep the program window open for as long as you use the camera.
+
+## Adding it to OBS and Streamlabs
+
+1. Add a **Media Source**.
+2. Untick **Local File**.
+3. Paste the address from the panel into **Input**, for example `http://127.0.0.1:18980/cam/kobra-s1.flv`, and type `flv` into **Input Format**.
+
+You can also add a **Browser Source** with the `/view/...` address, sized 1280 × 720.
+
+## If there is no picture
+
+- The panel shows the reason next to each camera (in Polish).
+- The printer and the computer must be on the same network, not on a guest network.
+- If the printer's IP address changes, remove the printer from the panel and add it again.
+
+## Building
+
+```
+GOOS=windows GOARCH=amd64 CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o KameraAnycubicOBS.exe .
+```
+
+The tests (`go test ./...`) run on Linux with ffmpeg installed and use simulated printers.
+
+Settings are kept in `%APPDATA%\KameraAnycubicLAN`.
+
+## License
+
+[MIT](LICENSE). The libraries used have their own licenses: mpegts.js (Apache-2.0), Eclipse Paho MQTT Go (EPL-2.0 / EDL-1.0), gorilla/websocket (BSD-2-Clause), golang.org/x (BSD-3-Clause).
